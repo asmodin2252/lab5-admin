@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Лабораторна робота № 5. Щоденна резервна копія з ротацією.
+# Запуск:  ./scripts/backup.sh           (з кореня проєкту)
+# Розклад (Linux/macOS, cron):  15 2 * * *  cd /шлях/до/lab5 && ./scripts/backup.sh >> backups/backup.log 2>&1
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source .env
+
+BACKUP_DIR="${BACKUP_DIR:-./backups}"
+KEEP_DAYS="${KEEP_DAYS:-7}"
+DB="${MYSQL_DATABASE:-pcshop}"
+STAMP="$(date +%F_%H%M%S)"
+FILE="$BACKUP_DIR/${DB}_${STAMP}.sql.gz"
+mkdir -p "$BACKUP_DIR"
+
+# команда mysqldump: за замовчуванням у контейнері primary (пароль через змінну середовища, не в аргументах)
+read -ra DUMP_CMD <<< "${DUMP_CMD:-docker compose exec -T -e MYSQL_PWD=${BACKUP_PASSWORD} primary mysqldump -u${BACKUP_USER}}"
+
+"${DUMP_CMD[@]}" --single-transaction --routines --triggers --events \
+                 --source-data=2 --set-gtid-purged=OFF "$DB" | gzip > "$FILE"
+
+gzip -t "$FILE"                                   # перевірка цілісності архіву
+echo "OK  $FILE  $(du -h "$FILE" | cut -f1)"
+
+# ротація: видалити копії старші за KEEP_DAYS днів
+find "$BACKUP_DIR" -name "${DB}_*.sql.gz" -mtime +"$KEEP_DAYS" -print -delete
