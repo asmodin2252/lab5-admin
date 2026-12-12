@@ -1,27 +1,17 @@
 # Лабораторна робота №5. Адміністрування БД (варіант 12 — «Архітектура ПК»)
 
-**Автор:** _ПІБ студента_, група ПЗ-252
-**Дисципліна:** Організація баз даних, НУ «Чернігівська політехніка»
-
-Стенд із двох серверів MySQL 8.0 у Docker Compose (primary → replica) над базою `pcshop` з ЛР2–4:
-облікові записи й ролі, журнали, резервна копія з ротацією, відновлення на момент часу (PITR), GTID-реплікація.
-
-> У Windows виконуйте команди в **Git Bash** або WSL: PowerShell псує кодування при перенаправленні (`>`, `|`).
-
 ## Структура
 
-```
 lab5/
 ├── docker-compose.yml
-├── .env.example            # шаблон (комітиться)
-├── .env                    # реальні паролі (НЕ комітиться)
-├── conf/primary.cnf        # server-id=1, binlog, GTID, slow log
-├── conf/replica.cnf        # server-id=2, relay log, GTID
-├── db/init/                # 01_schema.sql, 02_data.sql (виконуються при першому запуску primary)
-├── sql/                    # 01_users.sql (крок 2), 02_replication.sql (крок 6)
-├── scripts/                # backup.sh, verify_backup.sh
-└── backups/                # копії (НЕ комітиться)
-```
+├── .env.example            
+├── .env                    
+├── conf/primary.cnf        
+├── conf/replica.cnf        
+├── db/init/                
+├── sql/                   
+├── scripts/               
+└── backups/               
 
 ## Крок 1. Запуск стенда
 
@@ -52,11 +42,11 @@ docker compose exec -T primary sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD"' < s
 ## Крок 4. Резервна копія
 
 ```bash
-bash scripts/backup.sh          # створює backups/pcshop_ДАТА_ЧАС.sql.gz, видаляє копії старші за 7 днів
-bash scripts/verify_backup.sh   # відновлює копію в pcshop_verify і порівнює COUNT(*) по таблицях
+bash scripts/backup.sh          
+bash scripts/verify_backup.sh  
 ```
 
-Розклад (cron): `15 2 * * * cd /шлях/до/lab5 && bash scripts/backup.sh >> backups/backup.log 2>&1`
+Розклад (cron): `15 2 * * * cd /lab5 && bash scripts/backup.sh >> backups/backup.log 2>&1`
 
 ## Крок 5. Відновлення на момент часу (PITR)
 
@@ -79,6 +69,3 @@ docker compose exec -T replica sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD"' < s
 У `SHOW REPLICA STATUS` мають бути `Replica_IO_Running: Yes`, `Replica_SQL_Running: Yes`, порожні помилки, `Seconds_Behind_Source: 0`.
 **Репліка не замінює резервну копію:** помилкове `DELETE` на primary так само виконується на replica.
 
-## Скриншоти
-
-_Додайте скриншоти кроків 1–6._
